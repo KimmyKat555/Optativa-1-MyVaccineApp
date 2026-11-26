@@ -26,10 +26,10 @@ class SideMenuState extends ConsumerState<SideMenu> {
     final authState = ref.watch(authProvider);
     final userImage = ref.watch(userImageProvider);
 
-    final profileImage= userImage != null
-        ? FileImage(userImage ) as ImageProvider
-        : authState.userPhotoProfile?.image;
-
+   final ImageProvider? profileImage = userImage != null
+    ? MemoryImage(userImage.bytes)
+    : authState.userPhotoProfile?.image;
+    
     return NavigationDrawer(
       elevation: 1,
       selectedIndex: navDrawerIndex,

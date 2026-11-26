@@ -17,7 +17,7 @@ final registrationFormProvider = StateNotifierProvider.autoDispose<
 });
 
 class RegistrationFormNotifier extends StateNotifier<RegistrationFormState> {
-  final Function(RegisterUserRequest) registerUserCallback;
+  final Future<dynamic> Function(RegisterUserRequest) registerUserCallback;
   RegistrationFormNotifier(this.registerUserCallback)
       : super(RegistrationFormState());
 
@@ -115,9 +115,9 @@ class RegistrationFormNotifier extends StateNotifier<RegistrationFormState> {
     );
   }
 
-  void onFormSubmit() async {
+  Future<bool> onFormSubmit() async {
     _touchEveryField();
-    if (!state.isValid) return;
+    if (!state.isValid) return false;
 
     final registerUserRequest = RegisterUserRequest(
       username: state.email.value,
@@ -127,7 +127,8 @@ class RegistrationFormNotifier extends StateNotifier<RegistrationFormState> {
       birthdate: DateTime.parse(state.birthdate.value),
     );
 
-    await registerUserCallback(registerUserRequest);
+    final result = await registerUserCallback(registerUserRequest);
+    return result == true;
   }
 
   void _touchEveryField() {

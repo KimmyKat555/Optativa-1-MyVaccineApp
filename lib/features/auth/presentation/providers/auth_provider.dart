@@ -37,7 +37,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
       if (response.user != null) {
         _setLoggedUser(response?.user ?? UserInfo());
       }
-      // final userPhotoProfile = await authRepository.getUserPhotoProfile(response.user?.token??'' );
       _setuserProfilePhoto(response.user ?? UserInfo(), response.photo);
     } on CustomError catch (e) {
       logout(e.message);
@@ -45,16 +44,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
       logout('Error no controlado');
     }
     return response;
-
-    // final user = await authRepository.login(email, password);
-    // state =state.copyWith(user: user, authStatus: AuthStatus.authenticated)
   }
 
-  Future registerUser(RegisterUserRequest registerUserRequest) async {
+  Future<bool> registerUser(RegisterUserRequest registerUserRequest) async {
     try {
       final user = await authRepository.register(registerUserRequest);
       _setLoggedUser(user);
-    } catch (e) {}
+      state = state.copyWith(errorMessage: '');
+      return true;
+    } on CustomError catch (e) {
+      state = state.copyWith(errorMessage: e.message);
+      return false;
+    } catch (e) {
+      state = state.copyWith(errorMessage: 'No se pudo completar el registro');
+      return false;
+    }
   }
 
   void checkAuthStatus() async {
@@ -73,12 +77,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await keyValueStorageService.setKeyValue<String>('token', user.token ?? '');
     await keyValueStorageService.setKeyValue<String>(
         'userInfo', user.toString());
-
-    // state = state.copyWith(
-    //   user: user,
-    //   authStatus: AuthStatus.authenticated,
-    //   errorMessage: '',
-    // );
   }
 
   void _setLoggedUserInfo(UserInfo user) async {

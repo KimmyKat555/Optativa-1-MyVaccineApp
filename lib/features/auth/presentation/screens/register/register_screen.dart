@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:my_vaccine_app/config/theme/colors_my_vaccine_app.dart';
+import 'package:my_vaccine_app/features/auth/presentation/providers/auth_provider.dart';
+import 'package:my_vaccine_app/features/auth/presentation/providers/registration_form_provider.dart';
 import 'package:my_vaccine_app/features/shared/shared.dart';
 import 'package:my_vaccine_app/features/shared/widgets/custom_datepicker_form_field.dart';
-import 'package:my_vaccine_app/features/auth/presentation/providers/registration_form_provider.dart';
 
 class RegisterScreen extends StatelessWidget {
   const RegisterScreen({super.key});
@@ -76,13 +77,6 @@ class _RegisterForm extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final registrationForm = ref.watch(registrationFormProvider);
-
-    // ref.listen(registrationFormProvider, (previous, next) {
-    //   if (next.isFormPosted && !next.isValid) {
-    //     showSnackbar(context, 'Please fill out all fields correctly');
-    //   }
-    // });
-
     final textStyles = Theme.of(context).textTheme;
 
     return Padding(
@@ -141,7 +135,35 @@ class _RegisterForm extends ConsumerWidget {
             child: CustomFilledButton(
               text: 'Crear',
               buttonColor: secondaryColor,
-              onPressed:  () => ref.read(registrationFormProvider.notifier).onFormSubmit()
+              onPressed: () async {
+                final success = await ref.read(registrationFormProvider.notifier).onFormSubmit();
+                if (!context.mounted) return;
+
+                if (success) {
+                  showSnackbar(context, '¡Usuario creado con éxito!');
+                } else {
+                  final formState = ref.read(registrationFormProvider);
+                  if (!formState.isValid) {
+                    final firstError = formState.firstName.errorMessage ??
+                        formState.lastName.errorMessage ??
+                        formState.email.errorMessage ??
+                        formState.password.errorMessage ??
+                        formState.confirmPassword.errorMessage ??
+                        formState.birthdate.errorMessage ??
+                        'Por favor completa todos los campos correctamente';
+                    showSnackbar(context, firstError);
+                    return;
+                  }
+
+                  final errorMsg = ref.read(authProvider).errorMessage;
+                  showSnackbar(
+                    context,
+                    errorMsg.isNotEmpty
+                        ? errorMsg
+                        : 'Revisa los datos o intenta nuevamente',
+                  );
+                }
+              },
             ),
           ),
           const SizedBox(height: 30),

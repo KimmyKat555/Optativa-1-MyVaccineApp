@@ -1,5 +1,4 @@
 import 'dart:typed_data';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:my_vaccine_app/config/constants/environment.dart';
@@ -8,16 +7,12 @@ import 'package:my_vaccine_app/features/auth/domain/entities/register_user_reque
 import 'package:my_vaccine_app/features/auth/domain/entities/user.dart';
 import 'package:my_vaccine_app/features/auth/domain/entities/user_info/user_info.dart';
 import 'package:my_vaccine_app/features/auth/infrastructure/errors/auth_errors.dart';
-import 'package:my_vaccine_app/features/auth/infrastructure/mappers/user_mapper.dart';
-import 'package:my_vaccine_app/features/shared/infrastructure/services/key_value_storage_service.dart';
-
 
 class AuthDataSourceImpl extends AuthDataSource {
-
   final dio = Dio(
     BaseOptions(
       baseUrl: Environment.apiUrl,
-    )
+    ),
   );
 
   @override
@@ -26,16 +21,21 @@ class AuthDataSourceImpl extends AuthDataSource {
       final response = dio.post('/api/auth/login',
           data: {'username': email, 'password': password});
       final responseFull = (await response).data;
-      final userInfo= await getUserInfoAuth(responseFull['token']);
+      final userInfo = await getUserInfoAuth(responseFull['token']);
       final combinedUserInfo = {
-       "token": responseFull['token'],
-       "expiration": responseFull['expiration'],
-        ...userInfo?.toJson() ?? {}, 
+        "token": responseFull['token'],
+        "expiration": responseFull['expiration'],
+        ...userInfo?.toJson() ?? {},
       };
-      final user = UserInfo.fromJson({...combinedUserInfo,"token": responseFull['token'], "expiration": responseFull['expiration']});
+      final user = UserInfo.fromJson({
+        ...combinedUserInfo,
+        "token": responseFull['token'],
+        "expiration": responseFull['expiration']
+      });
       final userPhotoProfile = await getUserPhotoProfile(user.token ?? '');
 
-      return UserPhotoResult(user: user, photo: userPhotoProfile);    } on DioException catch (e) {
+      return UserPhotoResult(user: user, photo: userPhotoProfile);
+    } on DioException catch (e) {
       if (e.response?.statusCode == 401) {
         throw CustomError(
             e.response?.data['message'] ?? 'Credenciales incorrectas');
@@ -50,8 +50,8 @@ class AuthDataSourceImpl extends AuthDataSource {
   }
 
   @override
-  Future register(RegisterUserRequest registerUserRequest) async {
-    final url = '/api/Auth/register';
+  Future<UserInfo> register(RegisterUserRequest registerUserRequest) async {
+    const url = '/api/Auth/register';
     try {
       final response = await dio.post(
         url,
@@ -64,21 +64,41 @@ class AuthDataSourceImpl extends AuthDataSource {
         data: registerUserRequest.toJson(),
       );
 
-      
-    } on DioError catch (e) {
-      throw Exception('Failed to register user: ${e.response?.data ?? e.message}');
+      if (response.data is Map<String, dynamic>) {
+        return UserInfo.fromJson(response.data);
+      }
+      return UserInfo();
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      String message = 'No se pudo registrar el usuario';
+
+      if (data is Map) {
+        if (data['message'] != null) {
+          message = data['message'].toString();
+        } else if (data['errors'] != null) {
+          message = data['errors'].toString();
+        } else if (data['title'] != null) {
+          message = data['title'].toString();
+        }
+      } else if (data is List && data.isNotEmpty) {
+        message = data
+            .map((item) => item is Map
+                ? (item['description'] ?? item.toString())
+                : item.toString())
+            .join('\n');
+      } else if (data is String && data.isNotEmpty) {
+        message = data;
+      }
+
+      throw CustomError(message);
     }
   }
 
-
   @override
-  Future<UserInfo> checkAuthStatus( String token ) async {
+  Future<UserInfo> checkAuthStatus(String token) async {
     try {
-      final response = dio.post('/api/auth/refresh-token', options: Options(
-        headers: {
-          'Authorization': 'Bearer $token'
-        }
-      ));
+      final response = dio.post('/api/auth/refresh-token',
+          options: Options(headers: {'Authorization': 'Bearer $token'}));
       final responseFull = (await response).data;
       final user = UserInfo.fromJson(responseFull);
       return user;
@@ -97,13 +117,10 @@ class AuthDataSourceImpl extends AuthDataSource {
   }
 
   @override
-  Future<UserInfo?> getUserInfoAuth(String token) async{
+  Future<UserInfo?> getUserInfoAuth(String token) async {
     try {
-      final response = dio.get('/api/auth/user-info', options: Options(
-        headers: {
-          'Authorization': 'Bearer $token'
-        }
-      ));
+      final response = dio.get('/api/auth/user-info',
+          options: Options(headers: {'Authorization': 'Bearer $token'}));
       final responseFull = (await response).data;
       final user = UserInfo.fromJson(responseFull);
       return user;
@@ -122,28 +139,27 @@ class AuthDataSourceImpl extends AuthDataSource {
   }
 
   @override
-   Future<Image?> getUserPhotoProfile(String token) async {
+  Future<Image?> getUserPhotoProfile(String token) async {
     try {
-      if (token == null) throw Exception("Token is null");
+      if (token.isEmpty) throw Exception("Token is null");
 
-      final response = await dio.get('/api/auth/get-user-photo-profile',
+      final response = await dio.get(
+        '/api/auth/get-user-photo-profile',
         options: Options(
           headers: {'Authorization': 'Bearer $token'},
-          responseType: ResponseType.bytes, // Importante para obtener la imagen como bytes
+          responseType: ResponseType.bytes,
         ),
       );
 
-  
-
       if (response.statusCode == 200) {
         final bytes = response.data as List<int>;
-        return Image.memory(Uint8List.fromList(bytes)); // Convertir bytes a widget de imagen
+        return Image.memory(Uint8List.fromList(bytes));
       } else {
         throw Exception('Failed to load user photo profile');
       }
     } catch (e) {
       print('Exception when calling getUserPhotoProfile: $e');
-      return null; // Considera manejar el error de manera adecuada
+      return null;
     }
   }
 }
